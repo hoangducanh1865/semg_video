@@ -3,6 +3,8 @@
 Sources:
   hf:<repo_id>[@<revision>]   every file of a Hugging Face dataset repo, same relative paths (= `hf download`)
   urls:<file>                  one URL per line; saved under the URL path after --strip_prefix
+  csv:<file>@<base_url>        official file index with columns key,bytes[,sha256] (e.g. EMG-1 index/<ds>/files.csv);
+                               fetches <base_url>/<key> to <out>/<key> and checks the sha256 when given
 
 Google Drive accepts at most 750 GB of uploads per account per day (~8.7 MB/s), and Colab's DriveFS queues writes it has
 not uploaded yet on the local disk, so a faster download only fills that disk: --mib_s caps the total rate (default 8).
@@ -62,10 +64,36 @@ def url_files(listfile: str, strip: str) -> list[tuple[str, str, int]]:
     out = []
     for url in open(listfile).read().split():
         rel = urllib.parse.unquote(url[len(strip):] if strip and url.startswith(strip) else url.rsplit("/", 1)[-1])
-        head = urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60)
+        head = urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "semg-video-downloader/1.0"}), timeout=60)
         out.append((rel, url, int(head.headers.get("Content-Length", -1))))
     print(f"urls:{listfile}: {len(out)} files, {sum(max(s, 0) for *_, s in out) / 2**30:.1f} GiB", flush=True)
     return out
+
+
+def csv_files(spec: str) -> list[tuple[str, str, int]]:
+    import csv
+    path, _, base = spec.partition("@")
+    out = []
+    for r in csv.DictReader(open(path)):
+        out.append((r["key"], f"{base.rstrip('/')}/{urllib.parse.quote(r['key'])}", int(r["bytes"])))
+        if r.get("sha256"):
+            SHA[r["key"]] = r["sha256"]
+    print(f"csv:{path}: {len(out)} files, {sum(s for *_, s in out) / 2**30:.1f} GiB", flush=True)
+    return out
+
+
+SHA: dict[str, str] = {}
+
+
+def sha_ok(path: Path, rel: str) -> bool:
+    if rel not in SHA:
+        return True
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while b := f.read(1 << 22):
+            h.update(b)
+    return h.hexdigest() == SHA[rel]
 
 
 def fetch(rel: str, url: str, size: int, out: Path, th: Throttle, headers: dict) -> int:
@@ -88,6 +116,10 @@ def fetch(rel: str, url: str, size: int, out: Path, th: Throttle, headers: dict)
                     th.take(len(chunk))
                     f.write(chunk)
             if size < 0 or part.stat().st_size == size:
+                if not sha_ok(part, rel):  # corrupt: drop it and fetch again
+                    print(f"sha256 mismatch {rel}", flush=True)
+                    part.unlink()
+                    continue
                 os.replace(part, dst)
                 return dst.stat().st_size
         except Exception as e:  # network hiccup: back off and resume from the .part
@@ -108,7 +140,7 @@ def main():
     ap.add_argument("--order", choices=["small_first", "listed"], default="small_first")
     a = ap.parse_args()
     kind, _, spec = a.source.partition(":")
-    files = hf_files(spec) if kind == "hf" else url_files(spec, a.strip_prefix)
+    files = {"hf": hf_files, "csv": csv_files}.get(kind, lambda s: url_files(s, a.strip_prefix))(spec)
     files = [f for f in files if any(fnmatch.fnmatch(f[0], p) for p in a.include)
              and not any(fnmatch.fnmatch(f[0], p) for p in a.exclude)]
     if a.order == "small_first":  # metadata/annotations land first, so manifests can be built early
@@ -118,7 +150,7 @@ def main():
     print(f"{len(files)} selected, {len(todo)} to fetch, {total / 2**30:.1f} GiB at <= {a.mib_s} MiB/s "
           f"(~{total / (a.mib_s * 2**20) / 3600:.1f} h)", flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
-    th, headers = Throttle(a.mib_s * 2**20), {}
+    th, headers = Throttle(a.mib_s * 2**20), {"User-Agent": "semg-video-downloader/1.0"}
     if kind == "hf" and os.environ.get("HF_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['HF_TOKEN']}"
     t0, done = time.time(), 0
