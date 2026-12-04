@@ -4,6 +4,7 @@
 datasets_dirs:                        # globs; own folder first, then shortcuts datasets_<account> (any suffix)
   - /content/drive/MyDrive/it/fpt/work/data/datasets
   - /content/drive/MyDrive/it/fpt/work/data/datasets_*
+  - /content/drive/.shortcut-targets-by-id/*/datasets      # same shortcuts; DriveFS lists these before data/ refreshes
 datasets_view: /content/datasets      # symlinks <name> -> the folder that holds it (built by link_datasets.py)
 stage_dir: /content/data              # local disk for staged copies
 hf_repo: hoangducanh1865/fpt-data     # manifests + derived caches under work/semg_video/
