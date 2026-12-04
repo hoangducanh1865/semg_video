@@ -1,7 +1,12 @@
-# Colab VM on any of the 4 accounts (see docs/step2_data_access.md): first existing directory wins
+# Colab VM on any of the 4 accounts (docs/step2_data_access.md).
+# Each account's own datasets live in datasets/; the other accounts' datasets/ folders are mounted through
+# shortcuts named datasets_<a|b|c|d> next to it. scripts/data/link_datasets.py merges them all into one view.
 datasets_dirs:
-  - /content/drive/MyDrive/it/fpt/work/data/datasets   # work account A
-  - /content/drive/MyDrive/it/fpt/work/data/hub        # accounts B, C, D: shortcut to A's datasets/
-manifests_dir: /content/drive/MyDrive/it/fpt/work/data/manifests
-stage_dir: /content/data                                # local disk for staged copies
-hf_repo: hoangducanh1865/fpt-data                       # manifests + derived caches under work/semg_video/
+  - /content/drive/MyDrive/it/fpt/work/data/datasets
+  - /content/drive/MyDrive/it/fpt/work/data/datasets_a
+  - /content/drive/MyDrive/it/fpt/work/data/datasets_b
+  - /content/drive/MyDrive/it/fpt/work/data/datasets_c
+  - /content/drive/MyDrive/it/fpt/work/data/datasets_d
+datasets_view: /content/datasets      # symlinks <name> -> the folder that holds it (built by link_datasets.py)
+stage_dir: /content/data              # local disk for staged copies
+hf_repo: hoangducanh1865/fpt-data     # manifests + derived caches under work/semg_video/

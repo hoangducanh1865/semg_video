@@ -20,15 +20,16 @@ finetuning uses, packed per recording (`colab/prepare_frames.py` in the MotorSen
 
 ## 2. One view of every dataset from any account
 
-Each account shares its `datasets/` folder with the other three. Then:
-- **On A**, `datasets/` holds A's own folders plus one shortcut per dataset folder of B, C and D. Each shortcut keeps the
-  dataset's name.
-- **On B, C and D**, there is one shortcut `MyDrive/it/fpt/work/data/hub` that points to A's `datasets/`.
+Colab mounts only "My Drive". A folder that is shared with you but has no shortcut stays invisible to the VM.
+- Each account shares its `datasets/` folder (Viewer) with the other three. This is already done.
+- On an account that runs experiments, add one shortcut to each of the other accounts' `datasets/` folders. Put them
+  next to your own folder, at `it/fpt/work/data/`, and rename them `datasets_a` … `datasets_d` after the account that
+  owns them. Your own `datasets/` stays as it is. Nothing goes inside it, so names never clash.
+- On the VM, `python scripts/data/link_datasets.py` builds `/content/datasets/<name>`: one symlink per dataset, taken
+  from whichever folder holds it. Code always reads `/content/datasets/<name>`.
 
-So any Colab session, on any of the four accounts, sees all datasets under one directory:
-`/content/drive/MyDrive/it/fpt/work/data/datasets` on A, or `/content/drive/MyDrive/it/fpt/work/data/hub` on B, C and D.
-`configs/paths/colab.yaml` lists both, and the code takes the first one that exists. A shortcut costs no storage. Files
-stay in the owner's quota.
+Accounts that only download data do not need the shortcuts. A shortcut costs no storage, and files stay in the
+owner's quota.
 
 ## 3. Fast access during experiments
 
