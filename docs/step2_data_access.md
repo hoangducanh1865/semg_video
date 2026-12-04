@@ -23,8 +23,8 @@ finetuning uses, packed per recording (`colab/prepare_frames.py` in the MotorSen
 Colab mounts only "My Drive". A folder that is shared with you but has no shortcut stays invisible to the VM.
 - Each account shares its `datasets/` folder (Viewer) with the other three. This is already done.
 - On an account that runs experiments, add one shortcut to each of the other accounts' `datasets/` folders. Put them
-  next to your own folder, at `it/fpt/work/data/`, and rename them `datasets_a` … `datasets_d` after the account that
-  owns them. Your own `datasets/` stays as it is. Nothing goes inside it, so names never clash.
+  next to your own folder, at `it/fpt/work/data/`, and rename them `datasets_<account>` after the account that owns them
+  (e.g. `datasets_hoangducanh18650`). Your own `datasets/` stays as it is. Nothing goes inside it, so names never clash.
 - On the VM, `python scripts/data/link_datasets.py` builds `/content/datasets/<name>`: one symlink per dataset, taken
   from whichever folder holds it. Code always reads `/content/datasets/<name>`.
 

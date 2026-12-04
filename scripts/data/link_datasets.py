@@ -1,12 +1,13 @@
 """Build one view of every dataset on this VM: <datasets_view>/<name> -> the Drive folder that holds it.
 
 The datasets are spread over 4 Drive accounts (docs/step2_data_access.md). Colab mounts only "My Drive", so another
-account's datasets/ folder is visible through a shortcut (datasets_<a|b|c|d>). This script scans configs/paths/colab.yaml's
+account's datasets/ folder is visible through a shortcut named datasets_<account>. This script scans configs/paths/colab.yaml's
 datasets_dirs in order and links each dataset name once (first hit wins), so code always reads /content/datasets/<name>.
 
 Usage: python scripts/data/link_datasets.py [--config configs/paths/colab.yaml]
 """
 import argparse
+import glob
 import os
 from pathlib import Path
 
@@ -36,7 +37,8 @@ def main():
     view = Path(cfg["datasets_view"])
     view.mkdir(parents=True, exist_ok=True)
     linked = {}
-    for root in map(Path, cfg["datasets_dirs"]):
+    roots = [Path(r) for pat in cfg["datasets_dirs"] for r in sorted(glob.glob(pat))]
+    for root in roots:
         if not root.is_dir():
             continue
         for d in sorted(root.iterdir()):
