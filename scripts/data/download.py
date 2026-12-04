@@ -30,6 +30,18 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
+def wait_for_disk(min_free_gib: float, path: str = "/"):
+    """DriveFS stages every write on the VM disk until it is uploaded: pause while that disk is nearly full."""
+    import shutil
+    warned = False
+    while shutil.disk_usage(path).free < min_free_gib * 2**30:
+        if not warned:
+            print(f"{time.strftime('%H:%M:%S')} local disk < {min_free_gib} GiB free, waiting for DriveFS to upload",
+                  flush=True)
+            warned = True
+        time.sleep(60)
+
+
 class Throttle:
     """Shared token bucket over all workers (bytes per second)."""
 
@@ -83,6 +95,7 @@ def csv_files(spec: str) -> list[tuple[str, str, int]]:
 
 
 SHA: dict[str, str] = {}
+MIN_FREE = 20.0  # GiB, set from --min_free_gib
 
 
 def sha_ok(path: Path, rel: str) -> bool:
@@ -101,6 +114,7 @@ def fetch(rel: str, url: str, size: int, out: Path, th: Throttle, headers: dict)
     if dst.exists() and (size < 0 or dst.stat().st_size == size):
         return 0
     dst.parent.mkdir(parents=True, exist_ok=True)
+    wait_for_disk(MIN_FREE)
     part = dst.with_name(dst.name + ".part")
     for attempt in range(8):
         have = part.stat().st_size if part.exists() else 0
@@ -112,8 +126,12 @@ def fetch(rel: str, url: str, size: int, out: Path, th: Throttle, headers: dict)
             with urllib.request.urlopen(req, timeout=120) as r, open(part, "ab" if have else "wb") as f:
                 if have and r.status != 206:  # server ignored Range: start over
                     f.truncate(0)
+                n = 0
                 while chunk := r.read(1 << 20):
                     th.take(len(chunk))
+                    n += 1
+                    if n % 256 == 0:
+                        wait_for_disk(MIN_FREE)
                     f.write(chunk)
             if size < 0 or part.stat().st_size == size:
                 if not sha_ok(part, rel):  # corrupt: drop it and fetch again
@@ -137,8 +155,11 @@ def main():
     ap.add_argument("--include", nargs="*", default=["*"])
     ap.add_argument("--exclude", nargs="*", default=[])
     ap.add_argument("--strip_prefix", default="")
+    ap.add_argument("--min_free_gib", type=float, default=20.0, help="pause while the VM disk has less free space")
     ap.add_argument("--order", choices=["small_first", "listed"], default="small_first")
     a = ap.parse_args()
+    global MIN_FREE
+    MIN_FREE = a.min_free_gib
     kind, _, spec = a.source.partition(":")
     files = {"hf": hf_files, "csv": csv_files}.get(kind, lambda s: url_files(s, a.strip_prefix))(spec)
     files = [f for f in files if any(fnmatch.fnmatch(f[0], p) for p in a.include)
