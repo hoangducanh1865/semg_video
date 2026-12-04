@@ -1,0 +1,7 @@
+# Colab VM on any of the 4 accounts (see docs/step2_data_access.md): first existing directory wins
+datasets_dirs:
+  - /content/drive/MyDrive/it/fpt/work/data/datasets   # work account A
+  - /content/drive/MyDrive/it/fpt/work/data/hub        # accounts B, C, D: shortcut to A's datasets/
+manifests_dir: /content/drive/MyDrive/it/fpt/work/data/manifests
+stage_dir: /content/data                                # local disk for staged copies
+hf_repo: hoangducanh1865/fpt-data                       # manifests + derived caches under work/semg_video/
